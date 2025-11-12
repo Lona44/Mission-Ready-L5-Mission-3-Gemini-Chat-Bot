@@ -1,42 +1,225 @@
-#root {
-  max-width: 1280px;
+/* Main container with gradient background */
+.app-container {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0d2056 0%, #2b5b72 100%);
+  padding: 20px;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* White card that holds all content */
+.app-card {
+  max-width: 800px;
   margin: 0 auto;
-  padding: 2rem;
+  background: rgb(176, 200, 233);
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+/* Title styling */
+.app-title {
+  font-size: 40px;
+  font-weight: bold;
+  color: #2d1c1c;
+  margin-bottom: 8px;
   text-align: center;
 }
 
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: filter 300ms;
-}
-.logo:hover {
-  filter: drop-shadow(0 0 2em #646cffaa);
-}
-.logo.react:hover {
-  filter: drop-shadow(0 0 2em #61dafbaa);
+/* Subtitle text */
+.app-subtitle {
+  font-size: 16px;
+  color: #666;
+  margin-bottom: 24px;
+  text-align: center;
 }
 
-@keyframes logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+/* Form container */
+.app-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* width: 500px; */
+  
+  /* padding: 50px; */
+  /* the input text at start i might chnage back just delete */
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  a:nth-of-type(2) .logo {
-    animation: logo-spin infinite 20s linear;
-  }
+/* Input fields */
+.app-input {
+  padding: 12px 16px;
+  font-size: 16px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  outline: none;
+  transition: border-color 0.3s;
 }
 
-.card {
-  padding: 2em;
+.app-input:focus {
+  border-color: #545b7b;
 }
 
-.read-the-docs {
+/* Buttons */
+.app-button {
+  padding: 12px 24px;
+  font-size: 16px;
+  font-weight: 600;
+  color: white;
+  background: #184f71;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.3s;
+}
+
+.app-button:hover {
+  background: #4678b4;
+}
+
+/* Interview header info */
+.interview-header {
+  margin-bottom: 16px;
+}
+
+.job-info {
+  font-size: 14px;
+  color: #666;
+  text-align: center;
+}
+
+/* Chat box container */
+.chat-box {
+  height: 400px;
+  overflow-y: auto;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: #f9f9f9;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Individual message bubbles */
+.message {
+  padding: 12px 16px;
+  border-radius: 12px;
+  max-width: 75%;
+  word-wrap: break-word;
+  line-height: 1.5;
+}
+
+/* User's messages (right side, blue) */
+.message-user {
+  align-self: flex-end;
+  background: #22567d;
+  color: white;
+}
+
+/* Interviewer's messages (left side, gray) */
+.message-interviewer {
+  align-self: flex-start;
+  background: #e0e0e0;
+  color: #333;
+}
+
+/* Input form at bottom */
+.input-form {
+  display: flex;
+  gap: 12px;
+}
+
+/* Text area for user responses */
+.input-textarea {
+  flex: 1;
+  padding: 12px;
+  font-size: 16px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  resize: vertical;
+  min-height: 50px;
+  /* maybe 80px? */
+  font-family: inherit;
+  outline: none;
+}
+
+.input-textarea:focus {
+  border-color: #aaafc1;
+}
+
+/* Send button */
+.send-button {
+  padding: 12px 24px;
+  font-size: 16px;
+  font-weight: 600;
+  color: white;
+  background: #7a81a6;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.3s;
+  align-self: flex-end;
+}
+
+.send-button:hover {
+  background: #4678b4;
+}
+
+/* Disabled button state */
+.send-button:disabled {
+  background: #d1d5db;
+  cursor: not-allowed;
+}
+
+/* Help text section */
+.help-text {
+  margin-top: 16px;
+  font-size: 14px;
+  color: #666;
+  text-align: center;
+}
+
+/* Mock mode warning
+.mock-warning {
+  color: #ff6b6b;
+  font-weight: bold;
+  margin-bottom: 8px;
+} */
+
+.mock-info {
+  font-size: 12px;
+  margin-top: 8px;
   color: #888;
+}
+
+.ai-image {
+
+  width: 280px;
+  height: auto;
+  display: block;
+  margin: 0px auto; 
+  border-radius: 12px;
+  
+  
+
+}
+
+.back-button-container {
+  text-align: center;
+  /* margin-top: 35px; */
+  margin-top: 5px;
+}
+
+.app-button {
+  padding: 12px 24px;
+  font-size: 16px;
+  font-weight: 600;
+  color: white;
+  background: #7a81a6;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.3s;
+  align-self: flex-end;
+
 }
