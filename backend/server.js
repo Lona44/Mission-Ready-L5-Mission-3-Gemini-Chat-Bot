@@ -9,6 +9,13 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Request logging middleware
+app.use((req, res, next) => {
+  const timestamp = new Date().toISOString();
+  console.log(`[${timestamp}] ${req.method} ${req.path}`);
+  next();
+});
+
 // Store interview sessions in memory (for demo purposes)
 const interviewSessions = new Map();
 
@@ -71,11 +78,11 @@ app.post("/api/interview/start", async (req, res) => {
 Your responsibilities:
 1. Ask relevant, thoughtful questions appropriate for a ${jobTitle} position
 2. Generate follow-up questions dynamically based on the candidate's previous answers
-3. Ask at least 6 different questions total throughout the interview
+3. Ask exactly 6 different questions total throughout the interview (no more, no less)
 4. Cover different aspects: technical skills, experience, problem-solving, teamwork, and career goals
 5. Keep questions professional and realistic
 6. Ask ONE question at a time and wait for the candidate's response
-7. After approximately 6 questions and responses, conclude the interview with feedback
+7. After exactly 6 questions and responses, conclude the interview with feedback
 
 CRITICAL RULES:
 - The interview has already started with "Tell me about yourself" - DO NOT repeat this question
@@ -83,7 +90,7 @@ CRITICAL RULES:
 - Listen carefully to their answers and ask deeper, related questions
 - Do not number your questions
 - Keep your responses concise and professional
-- When the interview is complete (after ~6 questions), provide constructive feedback on their performance and suggest areas for improvement`;
+- After the candidate answers 6 questions total (including "Tell me about yourself"), you MUST provide constructive feedback and conclude the interview`;
 
     // Initialize conversation history
     const conversationHistory = [];
@@ -155,8 +162,10 @@ app.post("/api/interview/message", async (req, res) => {
       parts: [{ text: aiResponse }]
     });
 
-    // Increment question count (AI asked another question)
-    session.questionCount++;
+    // Only increment counter if AI is asking a question (not giving final feedback)
+    if (!aiResponse.includes("INTERVIEW_COMPLETE:")) {
+      session.questionCount++;
+    }
 
     // Check if interview is complete
     const isComplete = aiResponse.includes("INTERVIEW_COMPLETE:") || session.questionCount > 8;
@@ -195,6 +204,21 @@ app.get("/api/interview/session/:sessionId", (req, res) => {
 });
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () =>
+const server = app.listen(PORT, () =>
   console.log(`Server running on http://localhost:${PORT}`)
 );
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\nError: Port ${PORT} is already in use!`);
+    console.error(`Please close the other process or use a different port.`);
+    console.error(`\nTo find what's using port ${PORT}, run:`);
+    console.error(`  lsof -i :${PORT}`);
+    console.error(`\nTo kill that process, run:`);
+    console.error(`  kill <PID>\n`);
+    process.exit(1);
+  } else {
+    console.error('Server error:', err);
+    process.exit(1);
+  }
+});

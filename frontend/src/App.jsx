@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from "react";
+import axios from "axios";
 import interviewImg from "./assets/ai.png";
 import "./App.css";
+
+const API_BASE_URL = "http://localhost:4000";
 
 function App() {
   // ===== STATE MANAGEMENT =========
@@ -18,35 +21,12 @@ function App() {
   const [questionCount, setQuestionCount] = useState(0);
   // show loading state whe waiting for ai
   const [loading, setLoading] = useState(false);
+  // store backend session ID
+  const [sessionId, setSessionId] = useState(null);
+  // track if interview is complete
+  const [isComplete, setIsComplete] = useState(false);
 
   const chatBoxRef = useRef(null);
-
-  // ===== MOCK BACKEND RESPONSES =========
-  //  Replace this  and the one below with backend API when ready
-  const mockInterviewQuestions = [
-    "Great! Tell me about yourself and your background in this field.",
-    "What interests you most about this role?",
-    "Can you describe a challenging situation you've faced and how you handled it?",
-    "What are your greatest strengths that make you suitable for this position?",
-    "Where do you see yourself in five years?",
-    "Do you have any questions for me about the role or company?",
-  ];
-
-  const mockFinalFeedback = `Thank you for completing this interview session! Here's my assessment:
-
-Overall Performance: You demonstrated good communication skills and showed enthusiasm for the role. Your responses were thoughtful and showed relevant experience.
-
-Strengths:
-- Clear and concise answers
-- Good examples from past experience
-- Positive attitude throughout
-
-Areas for Improvement:
-- Consider providing more specific metrics or results in your examples
-- Practice the STAR method (Situation, Task, Action, Result) for behavioral questions
-- Research the company more thoroughly before the actual interview
-
-Best of luck with your job search! Keep practicing and you'll do great.`;
 
   // ===== AUTO-SCROLL EFFECT ========
   // automatically scroll to bottom when new messages arrive
@@ -56,22 +36,6 @@ Best of luck with your job search! Keep practicing and you'll do great.`;
     }
   }, [messages]);
 
-  // ===== MOCK API CALL =====
-  // have to replace this function with real backend API call once ready
-  //e.g  POST http://localhost:3000/interview
-  const mockAPICall = async (userResponse, currentQuestion) => {
-    // Simulate network delay (500-1500ms)
-    const delay = Math.random() * 1000 + 500;
-    await new Promise((resolve) => setTimeout(resolve, delay));
-
-    // if asked 6 questions, return final feedback otherwise return next questions from array
-    if (currentQuestion >= 6) {
-      return mockFinalFeedback;
-    } else {
-      return mockInterviewQuestions[currentQuestion];
-    }
-  };
-
   // ===== START INTERVIEW ============
   const handleStart = async () => {
     // checks if fields are filled
@@ -80,23 +44,24 @@ Best of luck with your job search! Keep practicing and you'll do great.`;
       return;
     }
 
-    setStarted(true); //switch to inteview screen
+    setStarted(true); //switch to interview screen
     setLoading(true); //show loading indicator
 
     try {
-      // will replace with real API call when backend is ready
+      // call backend API to start interview
+      const response = await axios.post(`${API_BASE_URL}/api/interview/start`, {
+        jobTitle: jobTitle,
+      });
 
-      // calls mock api to get first question
-      const response = await mockAPICall(
-        `Hi, I'm ${name} applying for ${jobTitle}`,
-        0
-      );
+      // store session ID from backend
+      setSessionId(response.data.sessionId);
 
-      // adds ai first message to the chat
-      setMessages([{ role: "interviewer", text: response }]);
-      setQuestionCount(1); //weve now adked question 1
+      // adds AI first message to the chat
+      setMessages([{ role: "interviewer", text: response.data.message }]);
+      setQuestionCount(response.data.questionCount);
     } catch (error) {
       // if something goes wrong, show error message
+      console.error("Error starting interview:", error);
       setMessages([
         {
           role: "interviewer",
@@ -123,14 +88,17 @@ Best of luck with your job search! Keep practicing and you'll do great.`;
     setLoading(true);
 
     try {
-      // replace with real API call when backend is ready
-      const response = await mockAPICall(input, questionCount);
-      // sends users answer to mock backend
-      // backend returns next question or feedback if done
+      // call backend API to send message and get response
+      const response = await axios.post(`${API_BASE_URL}/api/interview/message`, {
+        sessionId: sessionId,
+        message: input,
+      });
 
-      setMessages([...newMessages, { role: "interviewer", text: response }]);
-      setQuestionCount(questionCount + 1); //question counter
+      setMessages([...newMessages, { role: "interviewer", text: response.data.message }]);
+      setQuestionCount(response.data.questionCount);
+      setIsComplete(response.data.isComplete);
     } catch (error) {
+      console.error("Error sending message:", error);
       setMessages([
         ...newMessages,
         {
@@ -224,6 +192,8 @@ Best of luck with your job search! Keep practicing and you'll do great.`;
                     setMessages([]);
                     setInput("");
                     setQuestionCount(0);
+                    setSessionId(null);
+                    setIsComplete(false);
                   }}
                 >
                   Back to Start
@@ -234,7 +204,7 @@ Best of luck with your job search! Keep practicing and you'll do great.`;
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 className="input-textarea"
-                disabled={questionCount > 6 || loading}
+                disabled={isComplete || loading}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault(); // stop enter from creating a new line
@@ -245,9 +215,9 @@ Best of luck with your job search! Keep practicing and you'll do great.`;
               <button
                 onClick={handleSend}
                 className="send-button"
-                disabled={questionCount > 6 || loading} //button turns grey when unclicable : when intervieq is over , ai is rsponding ,
+                disabled={isComplete || loading} //button turns grey when unclicable : when intervieq is over , ai is rsponding ,
               >
-                {questionCount > 6 ? "Session Finished" : "Submit"}
+                {isComplete ? "Session Finished" : "Submit"}
                 {/* button chages to submit when session is finished */}
               </button>
             </div>
