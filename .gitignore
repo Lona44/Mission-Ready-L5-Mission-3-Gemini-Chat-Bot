@@ -3,3 +3,6 @@ node_modules
 dist
 .vscode
 .DS_Store
+PROJECT_DOCUMENTATION.md
+INTEGRATION_NOTES.md
+TROUBLESHOOTING_NOTES.md
