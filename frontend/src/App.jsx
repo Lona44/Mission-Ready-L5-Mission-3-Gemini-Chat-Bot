@@ -9,21 +9,17 @@ function App() {
   // ===== STATE MANAGEMENT =========
   // stores users name
   const [name, setName] = useState("");
-  // stores the job title theyre interviewing for
-  const [jobTitle, setJobTitle] = useState("");
-  // track if interview has started
+  // track if consultation has started
   const [started, setStarted] = useState(false);
   // store all chat messages (user and ai)
   const [messages, setMessages] = useState([]);
   // current input text from user
   const [input, setInput] = useState("");
-  // track number of questions asked (to end after 6)
-  const [questionCount, setQuestionCount] = useState(0);
-  // show loading state whe waiting for ai
+  // show loading state when waiting for ai
   const [loading, setLoading] = useState(false);
   // store backend session ID
   const [sessionId, setSessionId] = useState(null);
-  // track if interview is complete
+  // track if consultation is complete
   const [isComplete, setIsComplete] = useState(false);
 
   const chatBoxRef = useRef(null);
@@ -36,35 +32,32 @@ function App() {
     }
   }, [messages]);
 
-  // ===== START INTERVIEW ============
+  // ===== START CONSULTATION ============
   const handleStart = async () => {
-    // checks if fields are filled
-    if (!name.trim() || !jobTitle.trim()) {
-      alert("Please enter both your name and job title");
+    // checks if name field is filled
+    if (!name.trim()) {
+      alert("Please enter your name");
       return;
     }
 
-    setStarted(true); //switch to interview screen
+    setStarted(true); //switch to consultation screen
     setLoading(true); //show loading indicator
 
     try {
-      // call backend API to start interview
-      const response = await axios.post(`${API_BASE_URL}/api/interview/start`, {
-        jobTitle: jobTitle,
-      });
+      // call backend API to start consultation
+      const response = await axios.post(`${API_BASE_URL}/api/insurance/start`);
 
       // store session ID from backend
       setSessionId(response.data.sessionId);
 
-      // adds AI first message to the chat
-      setMessages([{ role: "interviewer", text: response.data.message }]);
-      setQuestionCount(response.data.questionCount);
+      // adds Tina's first message to the chat
+      setMessages([{ role: "tina", text: response.data.message }]);
     } catch (error) {
       // if something goes wrong, show error message
-      console.error("Error starting interview:", error);
+      console.error("Error starting consultation:", error);
       setMessages([
         {
-          role: "interviewer",
+          role: "tina",
           text: "Error connecting to server. Please try again.",
         },
       ]);
@@ -89,20 +82,19 @@ function App() {
 
     try {
       // call backend API to send message and get response
-      const response = await axios.post(`${API_BASE_URL}/api/interview/message`, {
+      const response = await axios.post(`${API_BASE_URL}/api/insurance/message`, {
         sessionId: sessionId,
         message: input,
       });
 
-      setMessages([...newMessages, { role: "interviewer", text: response.data.message }]);
-      setQuestionCount(response.data.questionCount);
+      setMessages([...newMessages, { role: "tina", text: response.data.message }]);
       setIsComplete(response.data.isComplete);
     } catch (error) {
       console.error("Error sending message:", error);
       setMessages([
         ...newMessages,
         {
-          role: "interviewer",
+          role: "tina",
           text: "Error connecting to server. Please try again.",
         },
       ]);
@@ -115,29 +107,22 @@ function App() {
   return (
     <div className="app-container">
       <div className="app-card">
-        {!started ? ( //IF not started, show start screen ELSE show interview screen
+        {!started ? ( //IF not started, show start screen ELSE show consultation screen
           // START SCREEN
           <div>
-            <img src={interviewImg} alt="AI Interview" className="ai-image" />
+            <img src={interviewImg} alt="Insurance Consultant" className="ai-image" />
 
-            <h1 className="app-title">AI Mock Interview</h1>
+            <h1 className="app-title">Turners Insurance Assistant</h1>
             <p className="app-subtitle">
-              Prepare for your next interview with our AI assistant
+              Get personalised car insurance recommendations from Tina, our AI consultant
             </p>
             <div className="app-form">
               <input
                 type="text"
-                placeholder="Full Name..."
+                placeholder="Your Name..."
                 value={name}
                 onChange={(e) => setName(e.target.value)} //when user types, update name
                 // e.target.value = what the user typed
-                className="app-input"
-              />
-              <input
-                type="text"
-                placeholder="Role you're applying for (e.g., Data Analyst)..."
-                value={jobTitle}
-                onChange={(e) => setJobTitle(e.target.value)}
                 className="app-input"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
@@ -146,21 +131,20 @@ function App() {
                 }}
               />
               <button onClick={handleStart} className="app-button">
-                Begin Interview
+                Start Consultation
               </button>
             </div>
           </div>
         ) : (
-          // INTERVIEW SCREEN
+          // CONSULTATION SCREEN
           <div>
             <div className="interview-header">
-              <img src={interviewImg} alt="AI Interview" className="ai-image" />
+              <img src={interviewImg} alt="Insurance Consultant" className="ai-image" />
 
-              <h1 className="app-title">AI Mock Interview</h1>
+              <h1 className="app-title">Turners Insurance Assistant</h1>
 
               <p className="job-info">
-                <strong>Role:</strong> {jobTitle} | <strong>Progress:</strong>{" "}
-                {questionCount} of 6
+                <strong>Chatting with Tina</strong>
               </p>
             </div>
 
@@ -177,7 +161,7 @@ function App() {
               ))}
               {loading && ( //means "IF loading is true, THEN show this"
                 <div className="message message-interviewer">
-                  <em>The interviewer is composing a response...</em>
+                  <em>Tina is thinking...</em>
                 </div>
               )}
             </div>
@@ -191,7 +175,6 @@ function App() {
                     setStarted(false);
                     setMessages([]);
                     setInput("");
-                    setQuestionCount(0);
                     setSessionId(null);
                     setIsComplete(false);
                   }}

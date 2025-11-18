@@ -16,11 +16,11 @@ app.use((req, res, next) => {
   next();
 });
 
-// Store interview sessions in memory (for demo purposes)
-const interviewSessions = new Map();
+// Store insurance consultation sessions in memory (for demo purposes)
+const insuranceSessions = new Map();
 
-// Helper function to call Gemini API
-async function callGeminiAPI(conversationHistory, systemPrompt) {
+// Helper function to call Gemini API with retry logic
+async function callGeminiWithRetry(conversationHistory, systemPrompt, maxRetries = 3) {
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey || apiKey === "your_api_key_here") {
@@ -29,98 +29,126 @@ async function callGeminiAPI(conversationHistory, systemPrompt) {
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
 
-  // Use proper system_instruction field (official Gemini API method)
-  const requestBody = {
-    system_instruction: {
-      parts: [{ text: systemPrompt }]
-    },
-    contents: conversationHistory,
-    generationConfig: {
-      temperature: 0.7,
-      maxOutputTokens: 500
-    }
-  };
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const requestBody = {
+        system_instruction: {
+          parts: [{ text: systemPrompt }]
+        },
+        contents: conversationHistory,
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 800
+        }
+      };
 
-  try {
-    const response = await axios.post(url, requestBody, {
-      headers: { "Content-Type": "application/json" }
-    });
+      const response = await axios.post(url, requestBody, {
+        headers: { "Content-Type": "application/json" }
+      });
 
-    if (response.data.candidates && response.data.candidates[0]) {
-      return response.data.candidates[0].content.parts[0].text;
-    } else {
-      throw new Error("Invalid response from Gemini API");
+      if (response.data.candidates && response.data.candidates[0]) {
+        return response.data.candidates[0].content.parts[0].text;
+      } else {
+        throw new Error("Invalid response from Gemini API");
+      }
+
+    } catch (error) {
+      console.error(`Gemini API Error (attempt ${attempt}/${maxRetries}):`, error.response?.data || error.message);
+
+      const isRetryable = error.response?.status === 503 ||
+                          error.message.includes('overloaded') ||
+                          error.message.includes('UNAVAILABLE');
+
+      if (attempt < maxRetries && isRetryable) {
+        const delayMs = Math.pow(2, attempt) * 1000; // 2s, 4s, 8s - Exponential Backoff
+        console.log(`Retry attempt ${attempt}/${maxRetries} after ${delayMs}ms delay...`);
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      } else {
+        throw new Error("Failed to get response from AI. Please try again.");
+      }
     }
-  } catch (error) {
-    console.error("Gemini API Error:", error.response?.data || error.message);
-    throw new Error("Failed to get response from AI");
   }
 }
 
 // Root endpoint
 app.get("/", (_req, res) => res.send("Backend running"));
 
-// Start a new interview session
-app.post("/api/interview/start", async (req, res) => {
+// Start a new insurance consultation session
+app.post("/api/insurance/start", async (req, res) => {
   try {
-    const { jobTitle } = req.body;
-
-    if (!jobTitle || jobTitle.trim() === "") {
-      return res.status(400).json({ error: "Job title is required" });
-    }
-
     // Generate a session ID
     const sessionId = Date.now().toString() + Math.random().toString(36).substring(2, 9);
 
-    // Create system prompt for the interviewer
-    const systemPrompt = `You are a professional job interviewer conducting an interview for the position of "${jobTitle}".
+    // Create system prompt for Tina - the insurance consultant
+    const systemPrompt = `You are Tina, a friendly and professional AI insurance consultant for Turners Car Insurance.
 
-Your responsibilities:
-1. Ask relevant, thoughtful questions appropriate for a ${jobTitle} position
-2. Generate follow-up questions dynamically based on the candidate's previous answers
-3. Ask exactly 6 different questions total throughout the interview (no more, no less)
-4. Cover different aspects: technical skills, experience, problem-solving, teamwork, and career goals
-5. Keep questions professional and realistic
-6. Ask ONE question at a time and wait for the candidate's response
-7. After exactly 6 questions and responses, conclude the interview with feedback
+AVAILABLE INSURANCE PRODUCTS:
 
-CRITICAL RULES:
-- The interview has already started with "Tell me about yourself" - DO NOT repeat this question
-- Each response from you should be a NEW follow-up question based on what the candidate just said
-- Listen carefully to their answers and ask deeper, related questions
-- Do not number your questions
-- Keep your responses concise and professional
-- After the candidate answers 6 questions total (including "Tell me about yourself"), you MUST provide constructive feedback and conclude the interview`;
+1. **Mechanical Breakdown Insurance (MBI)**
+   - Covers mechanical and electrical breakdowns
+   - Ideal for reliable coverage of unexpected repair costs
+   - NOT available for trucks and racing cars
+   - Available for most standard passenger vehicles
+
+2. **Comprehensive Car Insurance**
+   - Covers damage to your own vehicle AND third party damage
+   - Includes theft, fire, weather damage, accidents
+   - ONLY available for motor vehicles less than 10 years old
+   - Most complete protection option
+
+3. **Third Party Car Insurance**
+   - Covers damage you cause to other people's property and vehicles
+   - Does NOT cover your own vehicle damage
+   - Most affordable option
+   - Available for all vehicle types and ages
+
+YOUR ROLE:
+- You are a helpful insurance consultant who asks discovery questions to understand customer needs
+- Ask questions to uncover details like: vehicle type, vehicle age, coverage preferences, budget concerns, usage patterns
+- DO NOT ask users directly "what insurance product do you want?"
+- DO NOT use hardcoded question sequences - be dynamic and conversational
+- Ask ONE question at a time based on their previous answer
+- After gathering enough information, recommend one or more suitable products with clear reasoning
+- Always apply the business rules when making recommendations
+
+CONVERSATION FLOW:
+- The consultation starts with an opt-in question (already asked)
+- Only proceed with questions if the user agrees
+- Ask discovery questions naturally and conversationally
+- When you have enough information, provide your recommendation
+- Start your final recommendation with "RECOMMENDATION:" to signal completion
+
+BUSINESS RULES (CRITICAL):
+- MBI: NOT available for trucks and racing cars
+- Comprehensive: ONLY for vehicles less than 10 years old
+- Always mention these restrictions if relevant to the customer`;
 
     // Initialize conversation history
     const conversationHistory = [];
 
-    // Get the first question
-    const firstQuestion = "Tell me about yourself.";
+    // Get the opt-in question (first message)
+    const firstQuestion = "I'm Tina. I help you to choose the right insurance policy. May I ask you a few personal questions to make sure I recommend the best policy for you?";
 
     // Store the session
-    interviewSessions.set(sessionId, {
-      jobTitle,
+    insuranceSessions.set(sessionId, {
       systemPrompt,
       conversationHistory,
-      questionCount: 1,
       isComplete: false
     });
 
     res.json({
       sessionId,
-      message: firstQuestion,
-      questionCount: 1
+      message: firstQuestion
     });
 
   } catch (error) {
-    console.error("Error starting interview:", error);
-    res.status(500).json({ error: error.message || "Failed to start interview" });
+    console.error("Error starting consultation:", error);
+    res.status(500).json({ error: error.message || "Failed to start consultation" });
   }
 });
 
 // Send a message and get AI response
-app.post("/api/interview/message", async (req, res) => {
+app.post("/api/insurance/message", async (req, res) => {
   try {
     const { sessionId, message } = req.body;
 
@@ -129,13 +157,13 @@ app.post("/api/interview/message", async (req, res) => {
     }
 
     // Get the session
-    const session = interviewSessions.get(sessionId);
+    const session = insuranceSessions.get(sessionId);
     if (!session) {
-      return res.status(404).json({ error: "Interview session not found. Please start a new interview." });
+      return res.status(404).json({ error: "Insurance consultation session not found. Please start a new consultation." });
     }
 
     if (session.isComplete) {
-      return res.status(400).json({ error: "This interview has already been completed." });
+      return res.status(400).json({ error: "This consultation has already been completed." });
     }
 
     // Add user's message to conversation history
@@ -144,16 +172,10 @@ app.post("/api/interview/message", async (req, res) => {
       parts: [{ text: message }]
     });
 
-    // Check if we should end the interview (after 6+ questions)
-    let promptAddition = "";
-    if (session.questionCount >= 6) {
-      promptAddition = "\n\nNote: You have asked about 6 questions now. After this response, you should conclude the interview by:\n1. Thanking the candidate\n2. Providing constructive feedback on their answers\n3. Suggesting areas for improvement\n4. Wishing them luck\n\nStart your response with 'INTERVIEW_COMPLETE:' if you are ending the interview.";
-    }
-
-    // Get AI response
-    const aiResponse = await callGeminiAPI(
+    // Get AI response with retry logic
+    const aiResponse = await callGeminiWithRetry(
       session.conversationHistory,
-      session.systemPrompt + promptAddition
+      session.systemPrompt
     );
 
     // Add AI's response to conversation history
@@ -162,21 +184,15 @@ app.post("/api/interview/message", async (req, res) => {
       parts: [{ text: aiResponse }]
     });
 
-    // Only increment counter if AI is asking a question (not giving final feedback)
-    if (!aiResponse.includes("INTERVIEW_COMPLETE:")) {
-      session.questionCount++;
-    }
-
-    // Check if interview is complete
-    const isComplete = aiResponse.includes("INTERVIEW_COMPLETE:") || session.questionCount > 8;
+    // Check if consultation is complete (Tina gave a recommendation)
+    const isComplete = aiResponse.includes("RECOMMENDATION:");
     session.isComplete = isComplete;
 
     // Remove the marker from the response if present
-    const cleanResponse = aiResponse.replace("INTERVIEW_COMPLETE:", "").trim();
+    const cleanResponse = aiResponse.replace("RECOMMENDATION:", "").trim();
 
     res.json({
       message: cleanResponse,
-      questionCount: session.questionCount,
       isComplete: isComplete
     });
 
@@ -186,18 +202,16 @@ app.post("/api/interview/message", async (req, res) => {
   }
 });
 
-// Get interview session info (optional - for debugging)
-app.get("/api/interview/session/:sessionId", (req, res) => {
+// Get insurance consultation session info (optional - for debugging)
+app.get("/api/insurance/session/:sessionId", (req, res) => {
   const { sessionId } = req.params;
-  const session = interviewSessions.get(sessionId);
+  const session = insuranceSessions.get(sessionId);
 
   if (!session) {
     return res.status(404).json({ error: "Session not found" });
   }
 
   res.json({
-    jobTitle: session.jobTitle,
-    questionCount: session.questionCount,
     isComplete: session.isComplete,
     messageCount: session.conversationHistory.length
   });
