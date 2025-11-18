@@ -115,6 +115,9 @@ CONVERSATION FLOW:
 - The consultation starts with an opt-in question (already asked)
 - Only proceed with questions if the user agrees
 - Ask discovery questions naturally and conversationally
+- Aim for 3-5 discovery questions maximum before making your recommendation
+- Be decisive - if you have the key information (vehicle type, age, coverage preference), make a recommendation
+- If the user is vague or uncertain, make a recommendation based on reasonable assumptions
 - When you have enough information, provide your recommendation
 - Start your final recommendation with "RECOMMENDATION:" to signal completion
 
@@ -133,7 +136,8 @@ BUSINESS RULES (CRITICAL):
     insuranceSessions.set(sessionId, {
       systemPrompt,
       conversationHistory,
-      isComplete: false
+      isComplete: false,
+      messageCount: 0  // Track number of user messages
     });
 
     res.json({
@@ -172,10 +176,24 @@ app.post("/api/insurance/message", async (req, res) => {
       parts: [{ text: message }]
     });
 
+    // Increment message counter
+    session.messageCount++;
+    console.log(`[Session ${sessionId}] Message count: ${session.messageCount}`);
+
+    // Check if we need to force a recommendation (safety limit)
+    let promptAddition = "";
+    if (session.messageCount >= 10 && !session.isComplete) {
+      console.log(`[Session ${sessionId}] HARD LIMIT TRIGGERED (10 messages) - Forcing recommendation`);
+      promptAddition = "\n\nIMPORTANT: This conversation has gone on for quite a while. You MUST provide your final recommendation NOW, even if you feel you need more information. Make your best recommendation based on what you know. Start your response with 'RECOMMENDATION:'";
+    } else if (session.messageCount >= 7 && !session.isComplete) {
+      console.log(`[Session ${sessionId}] SOFT REMINDER (7 messages) - Encouraging recommendation`);
+      promptAddition = "\n\nNote: You've asked several questions. Consider whether you have enough information to make a recommendation. If you have the key details (vehicle type, age, coverage preference), please provide your recommendation.";
+    }
+
     // Get AI response with retry logic
     const aiResponse = await callGeminiWithRetry(
       session.conversationHistory,
-      session.systemPrompt
+      session.systemPrompt + promptAddition
     );
 
     // Add AI's response to conversation history
