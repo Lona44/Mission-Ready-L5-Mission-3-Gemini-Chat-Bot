@@ -1,0 +1,32 @@
+services:
+  # Backend Service
+  backend:
+    build: ./backend
+    container_name: turners-insurance-backend
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    networks:
+      - turners-network
+    restart: unless-stopped
+
+  # Frontend Service
+  frontend:
+    build: ./frontend
+    container_name: turners-insurance-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:4000
+    depends_on:
+      - backend
+    networks:
+      - turners-network
+    restart: unless-stopped
+
+# Custom network for container communication
+networks:
+  turners-network:
+    driver: bridge
