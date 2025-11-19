@@ -38,7 +38,7 @@ async function callGeminiWithRetry(conversationHistory, systemPrompt, maxRetries
         contents: conversationHistory,
         generationConfig: {
           temperature: 0.7,
-          maxOutputTokens: 800
+          maxOutputTokens: 1200
         }
       };
 
